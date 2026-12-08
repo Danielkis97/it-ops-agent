@@ -1,0 +1,175 @@
+{
+  "name": "IT Ops Agent: daily check and question webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## IT Ops Agent\nTwo ways n8n drives the agent's webhook API:\n\n1. **Schedule**: every weekday 07:30 POST /report. The agent checks SLAs and assets and sends one Telegram alert if P1/P2 tickets are breached.\n2. **Webhook**: POST {\"question\": \"...\"} to /webhook/it-ops-question and get the agent's answer back.\n\nSetup: create a *Header Auth* credential named `IT Ops Agent API key` with name `X-API-Key` and your OPSAGENT_API_KEY as value, and select it in both HTTP nodes. The URL assumes docker-compose (service `opsagent`).",
+        "height": 300,
+        "width": 520
+      },
+      "id": "6b1f3c52-0d0e-4d8f-9a51-6f4f1d2b7a01",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "0c8d2f8e-5a7b-4e43-9f0e-3c1a2b4d5e01",
+      "name": "Every weekday 07:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://opsagent:8000/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"notify\": true\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "1d9e3a9f-6b8c-4f54-8a1f-4d2b3c5e6f02",
+      "name": "Run daily ops check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "IT Ops Agent API key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "it-ops-question",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2e0f4b0a-7c9d-4a65-9b2a-5e3c4d6f7a03",
+      "name": "Question webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        220
+      ],
+      "webhookId": "9a7b5c3d-1e2f-4a6b-8c0d-2e4f6a8b0c13"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://opsagent:8000/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "prompt",
+              "value": "={{ $json.body.question }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "3f1a5c1b-8d0e-4b76-8c3b-6f4d5e7a8b04",
+      "name": "Ask the agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        220
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "IT Ops Agent API key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      },
+      "id": "4a2b6d2c-9e1f-4c87-9d4c-7a5e6f8b9c05",
+      "name": "Respond with answer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "Every weekday 07:30": {
+      "main": [
+        [
+          {
+            "node": "Run daily ops check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question webhook": {
+      "main": [
+        [
+          {
+            "node": "Ask the agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the agent": {
+      "main": [
+        [
+          {
+            "node": "Respond with answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

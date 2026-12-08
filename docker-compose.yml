@@ -1,0 +1,35 @@
+# Local stack: the agent's webhook API plus n8n, which calls it on a schedule.
+# Usage: cp .env.example .env (fill in), then `docker compose up --build`.
+# n8n: http://localhost:5678, import n8n/it-ops-agent.workflow.json.
+services:
+  opsagent:
+    build: .
+    env_file: .env
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+
+  telegram-bot:
+    build: .
+    env_file: .env
+    command: ["opsagent", "telegram"]
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+    profiles: ["telegram"]
+
+  n8n:
+    image: n8nio/n8n:latest
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=Europe/Berlin
+      - TZ=Europe/Berlin
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      - opsagent
+    restart: unless-stopped
+
+volumes:
+  n8n_data:
